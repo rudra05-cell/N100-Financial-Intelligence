@@ -1,0 +1,154 @@
+# =============================================================
+# Nifty 100 Financial Intelligence Platform
+# config/screener_config.yaml
+# Screener threshold definitions — edit this file to create custom screens
+# No code changes needed; engine.py reads this file at runtime
+# =============================================================
+
+# ── Global settings ───────────────────────────────────────────
+settings:
+  # Sectors exempt from D/E filters (structural high leverage is normal)
+  de_exempt_sectors:
+    - Financials
+  # Minimum companies returned before warning (screener too narrow)
+  min_result_warning: 5
+  # Maximum companies before warning (screener too broad)
+  max_result_warning: 50
+
+# ── Metric column mapping ─────────────────────────────────────
+# Maps human-readable filter names to financial_ratios column names
+metric_columns:
+  roe:              return_on_equity_pct
+  roce:             return_on_capital_pct
+  npm:              net_profit_margin_pct
+  opm:              operating_profit_margin_pct
+  de:               debt_to_equity
+  icr:              interest_coverage
+  fcf:              free_cash_flow_cr
+  revenue_cagr_5yr: revenue_cagr_5yr
+  revenue_cagr_3yr: revenue_cagr_3yr
+  pat_cagr_5yr:     pat_cagr_5yr
+  eps_cagr_5yr:     eps_cagr_5yr
+  asset_turnover:   asset_turnover
+  eps:              earnings_per_share
+  score:            composite_quality_score
+  # From market_cap table (joined at query time)
+  pe:               pe_ratio
+  pb:               pb_ratio
+  div_yield:        dividend_yield_pct
+  market_cap:       market_cap_crore
+
+# ── 6 Preset Screeners ────────────────────────────────────────
+presets:
+
+  quality_compounder:
+    label: "Quality Compounder"
+    description: "High ROE, low debt, consistent FCF, proven revenue growth"
+    filters:
+      roe:              {min: 15.0}
+      de:               {max: 1.0,  de_exempt: true}
+      fcf:              {min: 0.0}
+      revenue_cagr_5yr: {min: 10.0}
+    rank_by: score
+    rank_order: desc
+    color: "#1B5E20"   # dark green
+
+  value_pick:
+    label: "Value Pick"
+    description: "Trading cheap on earnings and book value with dividend income"
+    filters:
+      pe:       {max: 35.0}
+      pb:       {max: 3.0}
+      de:       {max: 2.0,  de_exempt: true}
+      div_yield: {min: 1.0}
+    rank_by: score
+    rank_order: desc
+    color: "#0D47A1"   # dark blue
+
+  growth_accelerator:
+    label: "Growth Accelerator"
+    description: "High PAT and revenue growth momentum"
+    filters:
+      pat_cagr_5yr:     {min: 20.0}
+      revenue_cagr_5yr: {min: 15.0}
+      de:               {max: 2.0,  de_exempt: true}
+    rank_by: pat_cagr_5yr
+    rank_order: desc
+    color: "#E65100"   # deep orange
+
+  dividend_champion:
+    label: "Dividend Champion"
+    description: "Consistent high dividend yield with healthy payout and FCF"
+    filters:
+      div_yield:          {min: 2.0}
+      dividend_payout:    {max: 80.0}
+      fcf:                {min: 0.0}
+    rank_by: div_yield
+    rank_order: desc
+    color: "#4A148C"   # deep purple
+
+  debt_free_blue_chip:
+    label: "Debt-Free Blue Chip"
+    description: "Zero debt, strong ROE, and large revenue base"
+    filters:
+      de:      {max: 0.05}   # effectively zero (rounding tolerance)
+      roe:     {min: 12.0}
+      sales:   {min: 5000.0}
+    rank_by: roe
+    rank_order: desc
+    color: "#004D40"   # teal
+
+  turnaround_watch:
+    label: "Turnaround Watch"
+    description: "Revenue recovering with positive latest-year FCF"
+    filters:
+      revenue_cagr_3yr: {min: 10.0}
+      fcf:              {min: 0.0}
+      de:               {max: 2.0,  de_exempt: true}
+      roe:              {min: 8.0}
+    rank_by: revenue_cagr_3yr
+    rank_order: desc
+    color: "#BF360C"   # burnt orange
+
+# ── Composite Score Weights ───────────────────────────────────
+composite_score:
+  profitability:
+    weight: 0.35
+    components:
+      roe:  0.15
+      roce: 0.10
+      npm:  0.10
+  cash_quality:
+    weight: 0.30
+    components:
+      fcf_cagr_5yr: 0.15
+      cfo_pat_ratio: 0.10
+      fcf_positive_flag: 0.05
+  growth:
+    weight: 0.20
+    components:
+      revenue_cagr_5yr: 0.10
+      pat_cagr_5yr:     0.10
+  leverage:
+    weight: 0.15
+    components:
+      de_score:  0.10
+      icr_score: 0.05
+
+# ── Sector Benchmarks (for relative scoring) ─────────────────
+sector_benchmarks:
+  Financials:
+    roe_good:  12.0
+    de_normal: 8.0    # high D/E is structurally normal
+  Information Technology:
+    roe_good:  25.0
+    opm_good:  25.0
+  Consumer Staples:
+    roe_good:  20.0
+    opm_good:  18.0
+  Healthcare:
+    roe_good:  15.0
+    opm_good:  18.0
+  Energy:
+    roe_good:  12.0
+    opm_good:  10.0
